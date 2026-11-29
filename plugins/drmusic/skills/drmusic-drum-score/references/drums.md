@@ -6,6 +6,8 @@
 
 | 資料 | 寫法 |
 | --- | --- |
+| 逐拍歌詞 | 小節的 `lyrics` 每筆為 `{start,text,verse?}`。start 以四分音符拍從 0 起算；verse 從第 1 段起算。只記原稿可查的起唱位置。 |
+| 段落歌詞 | 只知段落的詞按原行存入該段首小節的 `sectionLyrics: string[]`，每段最多 32 行，每行最多 256 字元。第一小節可無段名，後續段首必須有原稿可確認的 `section`；如果只有頁碼可核，將原文保留在來源核對說明，別為了填詞而創造段名。 |
 | 打擊 | 每擊一筆 `{start,duration,instrument}`。同拍不同鼓件保留相同 start。聲部 `voice` 可填 1–8。 |
 | 鼓件 | `kick` 大鼓、`snare` 小鼓、`rim` 鼓邊、`tomHigh`／`tomMid`／`tomLow`／`floorTom` 各通鼓、`cowbell` 牛鈴。 |
 | 鈸與踏板 | `crash1`／`crash2` 對應已分號的兩面 Crash，同在上加一線；未分號用 `crash`。 `hiHatClosed`／`hiHatOpen`／`hiHatPedal`、`ride`／`rideBell`、`crash`、`splash`、`china`。 |
