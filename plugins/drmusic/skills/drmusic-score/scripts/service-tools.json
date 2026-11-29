@@ -154,6 +154,16 @@
                     "exclusiveMinimum": 0,
                     "description": "Actual measure length in quarter beats (e.g. 0.5 for a pickup). Defaults to its effective meter length."
                   },
+                  "sectionLyrics": {
+                    "type": "array",
+                    "maxItems": 32,
+                    "items": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 256
+                    },
+                    "description": "Printed lyric lines located to this section or system, without verified syllable timing. Store once at its first measure, in source order. Use lyrics instead when the source gives beat positions."
+                  },
                   "chords": {
                     "type": "array",
                     "maxItems": 256,
@@ -562,6 +572,16 @@
                     "type": "number",
                     "exclusiveMinimum": 0,
                     "description": "Actual measure length in quarter beats (e.g. 0.5 for a pickup). Defaults to its effective meter length."
+                  },
+                  "sectionLyrics": {
+                    "type": "array",
+                    "maxItems": 32,
+                    "items": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 256
+                    },
+                    "description": "Printed lyric lines located to this section or system, without verified syllable timing. Store once at its first measure, in source order. Use lyrics instead when the source gives beat positions."
                   },
                   "chords": {
                     "type": "array",
@@ -1068,6 +1088,46 @@
                     },
                     "minItems": 0,
                     "maxItems": 16000
+                  },
+                  "lyrics": {
+                    "type": "array",
+                    "maxItems": 256,
+                    "description": "Original lyrics below the music. Verse defaults to 1. Keep the source order for multiple syllables on a single note.",
+                    "items": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "start",
+                        "text"
+                      ],
+                      "properties": {
+                        "start": {
+                          "type": "number",
+                          "minimum": 0,
+                          "description": "Quarter beats from this measure’s start, strictly before its actual end."
+                        },
+                        "text": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 256
+                        },
+                        "verse": {
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 32
+                        }
+                      }
+                    }
+                  },
+                  "sectionLyrics": {
+                    "type": "array",
+                    "maxItems": 32,
+                    "items": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 256
+                    },
+                    "description": "Printed lyric lines located to this section or system, without verified syllable timing. Store once at its first measure, in source order. Use lyrics instead when the source gives beat positions."
                   }
                 },
                 "required": [
@@ -1361,6 +1421,46 @@
                     },
                     "minItems": 0,
                     "maxItems": 16000
+                  },
+                  "lyrics": {
+                    "type": "array",
+                    "maxItems": 256,
+                    "description": "Original lyrics below the music. Verse defaults to 1. Keep the source order for multiple syllables on a single note.",
+                    "items": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "start",
+                        "text"
+                      ],
+                      "properties": {
+                        "start": {
+                          "type": "number",
+                          "minimum": 0,
+                          "description": "Quarter beats from this measure’s start, strictly before its actual end."
+                        },
+                        "text": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 256
+                        },
+                        "verse": {
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 32
+                        }
+                      }
+                    }
+                  },
+                  "sectionLyrics": {
+                    "type": "array",
+                    "maxItems": 32,
+                    "items": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 256
+                    },
+                    "description": "Printed lyric lines located to this section or system, without verified syllable timing. Store once at its first measure, in source order. Use lyrics instead when the source gives beat positions."
                   }
                 },
                 "required": [
@@ -2433,6 +2533,46 @@
                 },
                 "minItems": 0,
                 "maxItems": 16000
+              },
+              "lyrics": {
+                "type": "array",
+                "maxItems": 256,
+                "description": "Original lyrics below the music. Verse defaults to 1. Keep the source order for multiple syllables on a single note.",
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "start",
+                    "text"
+                  ],
+                  "properties": {
+                    "start": {
+                      "type": "number",
+                      "minimum": 0,
+                      "description": "Quarter beats from this measure’s start, strictly before its actual end."
+                    },
+                    "text": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 256
+                    },
+                    "verse": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 32
+                    }
+                  }
+                }
+              },
+              "sectionLyrics": {
+                "type": "array",
+                "maxItems": 32,
+                "items": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 256
+                },
+                "description": "Printed lyric lines located to this section or system, without verified syllable timing. Store once at its first measure, in source order. Use lyrics instead when the source gives beat positions."
               }
             },
             "required": [
@@ -2543,9 +2683,24 @@
                 "required": [
                   "lyrics"
                 ]
+              },
+              {
+                "required": [
+                  "sectionLyrics"
+                ]
               }
             ],
             "properties": {
+              "sectionLyrics": {
+                "type": "array",
+                "maxItems": 32,
+                "items": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 256
+                },
+                "description": "Printed lyric lines located to this section or system, without verified syllable timing. Store once at its first measure, in source order. Use lyrics instead when the source gives beat positions."
+              },
               "chords": {
                 "type": "array",
                 "maxItems": 256,
