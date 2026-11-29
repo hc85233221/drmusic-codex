@@ -194,7 +194,10 @@ export function buildNumberedScore(score, { key: override } = {}) {
     const mark = current[0] !== prior[0] || current[1] !== prior[1] ? ' · ' + current.join('/') : '';
     const duration = timing.durations[i];
     const partial = duration !== current[0] * 4 / current[1] ? ' · ' + beatText(duration) + ' 拍' : '';
-    return { sourceMarks: [], duration, meter: current, meterLabel: mark + partial, chords: measure.chords ?? [], lyrics: measure.lyrics ?? [], right: [], left: [] };
+    const sectionLyrics = measure.sectionLyrics ?? [];
+    if (!Array.isArray(sectionLyrics) || sectionLyrics.some(line => typeof line !== 'string'))
+      throw new Error('第 ' + (i + 1) + ' 小節的段落歌詞應為文字行陣列。');
+    return { sourceMarks: [], sectionLyrics, duration, meter: current, meterLabel: mark + partial, chords: measure.chords ?? [], lyrics: measure.lyrics ?? [], right: [], left: [] };
   });
   for (const hand of ['right', 'left']) {
     for (const [v, voice] of hands[hand].entries()) {
@@ -621,7 +624,11 @@ function renderLine(parts, both, interactive) {
     return '<div class="jp-bar' + (from ? ' jp-continued' : '') + (p.openEnd ? ' jp-open' : '') + '" data-bar="'+number+'" data-from="'+from+'" role="group" aria-label="'+barTitle+'" style="--need:'+p.width+'px;--tracks:'+grid+'">' +
       '<small class="jp-bar-number">'+(from ? '↳' : number + bar.meterLabel)+'</small>' + rows.join('') + hits + '</div>';
   });
-  return '<div class="jp-system">' + markup.join('') + '</div>';
+  const first = parts[0];
+  const section = first.columns[0].t === 0 && first.bar.sectionLyrics.length
+    ? '<div class="jp-section-lyrics" data-section-measure="'+(first.index+1)+'"><small>第 '+(first.index+1)+' 小節起</small>' +
+      first.bar.sectionLyrics.map(line => '<p>'+escape(line)+'</p>').join('') + '</div>' : '';
+  return '<div class="jp-system">' + section + markup.join('') + '</div>';
 }
 
 /** @param {ReturnType<typeof buildNumberedScore>} model @param {{both?:boolean, interactive?:boolean, beats?:number[]}} options */
@@ -629,7 +636,8 @@ export function renderNumberedSystems(model, {both = false, interactive = false,
   const systems = [];
   let line = [], need = 0;
   for (const part of segments(model, both, beats)) {
-    if (line.length && (line.length >= 4 || need + part.width > 660)) {
+    const startsSection = part.columns[0].t === 0 && part.bar.sectionLyrics.length;
+    if (line.length && (startsSection || line.length >= 4 || need + part.width > 660)) {
       systems.push(renderLine(line, both, interactive));
       line = [];
       need = 0;
@@ -658,6 +666,7 @@ export const numberedCss = `
 .jp-title,.jp-systems{color:#1e2524;font-family:"Times New Roman","Songti TC","PMingLiU",serif}
 .jp-title{text-align:center}.jp-title h2{font:700 clamp(25px,3.4vw,38px)/1.3 "Songti TC","PMingLiU",serif;letter-spacing:.08em;margin:0;overflow-wrap:anywhere}.jp-title p{margin:6px 0 0;font-size:14px}
 .jp-meta{display:flex;gap:8px 18px;align-items:baseline;flex-wrap:wrap;text-align:left;margin:20px 0 8px;font-weight:600;font-size:16px}
+.jp-section-lyrics{flex:0 0 100%;min-width:0;color:inherit;font:16px/1.45 "Songti TC","PMingLiU",serif;break-after:avoid}.jp-section-lyrics small{font:12px/1.5 system-ui;color:#536157}.jp-section-lyrics p{margin:0;white-space:pre-wrap;overflow-wrap:anywhere}
 .jp-system{display:flex;flex-wrap:wrap;align-items:flex-start;row-gap:14px;margin:0 0 20px;break-inside:avoid}
 .jp-bar{position:relative;box-sizing:border-box;flex:1 1 var(--need);min-width:0;padding:0 6px 0 8px}
 .jp-bar-number{display:block;font:11px/1.45 system-ui;color:#606967;margin-bottom:2px}.jp-continued .jp-bar-number{font-size:11px}
