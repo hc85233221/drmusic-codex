@@ -48,3 +48,7 @@
 ```
 
 每份譜使用一個基準速度。若原譜有多段變速，交代採用的練習速度，或依使用者選擇分段。最多 1,024 小節、16,000 個音符及 600 KiB 樂譜 JSON。requestId 可使用 UUID。drm_publish_score 與 drm_package_score 需要相同的使用者身分。照片、PDF 自身無法提供可播放的音符。
+
+## 反覆與跳段
+
+小節可含 `repeatSigns: [{edge:"start"|"end",text:string}]`。先依[原稿反覆與兩房例](repeats.md)建立演奏順序，保留起訖標記；每個音符、跨節連線與歌詞都按展開後的落點定位。舊譜沒有此欄位時照原順序演奏。
