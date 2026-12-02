@@ -154,6 +154,33 @@
                     "exclusiveMinimum": 0,
                     "description": "Actual measure length in quarter beats (e.g. 0.5 for a pickup). Defaults to its effective meter length."
                   },
+                  "repeatSigns": {
+                    "type": "array",
+                    "maxItems": 16,
+                    "description": "Printed navigation signs at measure edges, in source order. Supply measures already expanded in performance order. These signs are display-only and never trigger playback jumps.",
+                    "items": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "edge",
+                        "text"
+                      ],
+                      "properties": {
+                        "edge": {
+                          "type": "string",
+                          "enum": [
+                            "start",
+                            "end"
+                          ]
+                        },
+                        "text": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 60
+                        }
+                      }
+                    }
+                  },
                   "sectionLyrics": {
                     "type": "array",
                     "maxItems": 32,
@@ -572,6 +599,33 @@
                     "type": "number",
                     "exclusiveMinimum": 0,
                     "description": "Actual measure length in quarter beats (e.g. 0.5 for a pickup). Defaults to its effective meter length."
+                  },
+                  "repeatSigns": {
+                    "type": "array",
+                    "maxItems": 16,
+                    "description": "Printed navigation signs at measure edges, in source order. Supply measures already expanded in performance order. These signs are display-only and never trigger playback jumps.",
+                    "items": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "edge",
+                        "text"
+                      ],
+                      "properties": {
+                        "edge": {
+                          "type": "string",
+                          "enum": [
+                            "start",
+                            "end"
+                          ]
+                        },
+                        "text": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 60
+                        }
+                      }
+                    }
                   },
                   "sectionLyrics": {
                     "type": "array",
@@ -1089,6 +1143,33 @@
                     "minItems": 0,
                     "maxItems": 16000
                   },
+                  "repeatSigns": {
+                    "type": "array",
+                    "maxItems": 16,
+                    "description": "Printed navigation signs at measure edges, in source order. Supply measures already expanded in performance order. These signs are display-only and never trigger playback jumps.",
+                    "items": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "edge",
+                        "text"
+                      ],
+                      "properties": {
+                        "edge": {
+                          "type": "string",
+                          "enum": [
+                            "start",
+                            "end"
+                          ]
+                        },
+                        "text": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 60
+                        }
+                      }
+                    }
+                  },
                   "lyrics": {
                     "type": "array",
                     "maxItems": 256,
@@ -1421,6 +1502,33 @@
                     },
                     "minItems": 0,
                     "maxItems": 16000
+                  },
+                  "repeatSigns": {
+                    "type": "array",
+                    "maxItems": 16,
+                    "description": "Printed navigation signs at measure edges, in source order. Supply measures already expanded in performance order. These signs are display-only and never trigger playback jumps.",
+                    "items": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "required": [
+                        "edge",
+                        "text"
+                      ],
+                      "properties": {
+                        "edge": {
+                          "type": "string",
+                          "enum": [
+                            "start",
+                            "end"
+                          ]
+                        },
+                        "text": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 60
+                        }
+                      }
+                    }
                   },
                   "lyrics": {
                     "type": "array",
@@ -2534,6 +2642,33 @@
                 "minItems": 0,
                 "maxItems": 16000
               },
+              "repeatSigns": {
+                "type": "array",
+                "maxItems": 16,
+                "description": "Printed navigation signs at measure edges, in source order. Supply measures already expanded in performance order. These signs are display-only and never trigger playback jumps.",
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "edge",
+                    "text"
+                  ],
+                  "properties": {
+                    "edge": {
+                      "type": "string",
+                      "enum": [
+                        "start",
+                        "end"
+                      ]
+                    },
+                    "text": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 60
+                    }
+                  }
+                }
+              },
               "lyrics": {
                 "type": "array",
                 "maxItems": 256,
@@ -2635,7 +2770,7 @@
   },
   {
     "name": "drm_add_piano_notation",
-    "description": "Add verified source notation to an owned piano score or numbered snapshot at its existing ID. Both accept notationMarks (verified accents, fermatas, ties and slurs), original written notes, timed chord symbols and verse lyrics. Use the target score’s own ID and revision. Written notes are added only when the measure lacks a written layer and never replace performed notes. Read expectedRevision with drm_get_piano_score first. Use only verified original notation. The batch is atomic. Existing identical data is acknowledged. New text anchors or verses can be appended. A conflicting group at the same beat and verse is rejected. Preserve the order of notes and same-beat text on retries.",
+    "description": "Add verified source notation to an owned piano score or numbered snapshot at its existing ID. Both accept ordered display-only repeatSigns at the edges of expanded performance measures, notationMarks (verified accents, fermatas, ties and slurs), original written notes, timed chord symbols and verse lyrics. Use the target score’s own ID and revision. Written notes are added only when the measure lacks a written layer and never replace performed notes. Read expectedRevision with drm_get_piano_score first. Use only verified original notation. The batch is atomic. Existing identical data is acknowledged. New text anchors or verses can be appended. A conflicting group at the same beat and verse is rejected. Preserve the order of notes and same-beat text on retries.",
     "inputSchema": {
       "type": "object",
       "additionalProperties": false,
@@ -2688,9 +2823,41 @@
                 "required": [
                   "sectionLyrics"
                 ]
+              },
+              {
+                "required": [
+                  "repeatSigns"
+                ]
               }
             ],
             "properties": {
+              "repeatSigns": {
+                "type": "array",
+                "maxItems": 16,
+                "description": "Printed navigation signs at measure edges, in source order. Supply measures already expanded in performance order. These signs are display-only and never trigger playback jumps.",
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "edge",
+                    "text"
+                  ],
+                  "properties": {
+                    "edge": {
+                      "type": "string",
+                      "enum": [
+                        "start",
+                        "end"
+                      ]
+                    },
+                    "text": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 60
+                    }
+                  }
+                }
+              },
               "sectionLyrics": {
                 "type": "array",
                 "maxItems": 32,
