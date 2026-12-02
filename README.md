@@ -1,8 +1,10 @@
 # DrMusic
 
-外掛 1.10.1 包含四個 Skill。鋼琴譜用 `drmusic-score` 轉錄雙手音符，使用 .drm 檔。吉他和弦歌詞譜用 `drmusic-guitar-score`，保留和弦與歌詞位置、調性及段落，使用 .drmg 檔。爵士鼓譜用 `drmusic-drum-score` 辨讀鼓件與節奏，使用 .drmd 檔。三種專用檔都由 DrMusic 簽發，匯入時須使用原帳號。執行本機橋接器需要 Node.js 20 以上。
+外掛 1.10.2 包含四個 Skill。鋼琴譜用 `drmusic-score` 轉錄雙手音符，使用 .drm 檔。吉他和弦歌詞譜用 `drmusic-guitar-score`，保留和弦與歌詞位置、調性及段落，使用 .drmg 檔。爵士鼓譜用 `drmusic-drum-score` 辨讀鼓件與節奏，使用 .drmd 檔。三種專用檔都由 DrMusic 簽發，匯入時須使用原帳號。執行本機橋接器需要 Node.js 20 以上。
 
 照片或 PDF 印有歌詞時，四個 Skill 都依原稿保留可辨字詞、分段及能確認的唱詞位置。一字跨多音只在起唱處記一次。帶詞的雙手五線譜使用鋼琴 Skill；鼓譜若印有進唱提示也會一併轉錄。
+
+四份 Skill 會核對反覆線、房號和跨頁返跳位置。鋼琴、簡譜與鼓譜保留已展開的演奏順序及原稿小節邊緣記號；吉他譜在原行字位保留記號，供閱讀時追蹤。
 
 ## 安裝到 Codex
 
