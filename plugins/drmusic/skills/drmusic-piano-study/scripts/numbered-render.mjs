@@ -116,15 +116,19 @@ function makeVoices(score, timing) {
       const writtenVoice = measure.notationNotes === undefined ? undefined : note.voice;
       const id = [note.hand, start, end, writtenVoice].join(':');
       if (!chords.has(id)) chords.set(id, { bar, hand: note.hand, start, end, voice: writtenVoice, notes: [] });
-      chords.get(id).notes.push(note);
+      chords.get(id).notes.push({...note, sourceIndex:i});
     }
     // Allocate from the whole timeline so a sustained note keeps its voice across bars.
     for (const chord of [...chords.values()].sort((a, b) => a.start - b.start || b.end - a.end)) {
       chord.notes.sort((a, b) => b.midi - a.midi);
       const voices = hands[chord.hand];
       const rows = voiceRows[chord.hand];
-      let voice = chord.voice === undefined ? voices.find((notes, i) => i >= rows.size && notes.at(-1).end <= chord.start)
-        : voices[rows.get(chord.voice)];
+      // Changing just one chord member's duration can create overlapping
+      // rhythms in the same written voice. Keep both on separate printed lanes.
+      let voice = chord.voice === undefined ? undefined : voices[rows.get(chord.voice)];
+      if (!voice || (voice.length && voice.at(-1).end > chord.start)) {
+        voice = voices.find((notes,i) => i >= rows.size && notes[0]?.voice === chord.voice && notes.at(-1).end <= chord.start);
+      }
       if (!voice) voices.push(voice = []);
       voice.push(chord);
     }
@@ -173,7 +177,7 @@ function restoreWrittenTies(score, timing, hands) {
 /**
  * Each row contains contiguous timed events within one bar. Null pitches mean rest.
  * @param {{title: string, composer?: string, key?: string, keySignature?: string,
- * kind?: string, bpm: number, timeSignature: number[], measures: {duration?: number, timeSignature?: number[], notes: {
+ * kind?: string, bpm: number, timeSignature: number[], measures: {duration?: number, timeSignature?: number[], repeatSigns?: readonly {edge:string,text:string}[], notes: {
  * midi: number, start: number, duration: number, hand: string}[]}[]}} score
  */
 export function buildNumberedScore(score, { key: override } = {}) {
@@ -197,13 +201,19 @@ export function buildNumberedScore(score, { key: override } = {}) {
     const sectionLyrics = measure.sectionLyrics ?? [];
     if (!Array.isArray(sectionLyrics) || sectionLyrics.some(line => typeof line !== 'string'))
       throw new Error('第 ' + (i + 1) + ' 小節的段落歌詞應為文字行陣列。');
-    return { sourceMarks: [], sectionLyrics, duration, meter: current, meterLabel: mark + partial, chords: measure.chords ?? [], lyrics: measure.lyrics ?? [], right: [], left: [] };
+    const repeatSigns = measure.repeatSigns === undefined ? [] : measure.repeatSigns;
+    if (!Array.isArray(repeatSigns) || repeatSigns.length > 16 || repeatSigns.some(sign =>
+      !sign || Object.keys(sign).length !== 2 || !['start','end'].includes(sign.edge) ||
+      typeof sign.text !== 'string' || !sign.text.trim() || Array.from(sign.text).length > 60 ||
+      /[\p{Cc}\p{Cs}\u2028\u2029]/u.test(sign.text)))
+      throw new Error('第 ' + (i + 1) + ' 小節的反覆記號須有起訖位置與 1 至 60 字的單行原文，每節最多 16 筆。');
+    return { sourceMarks: [], repeatSigns, sectionLyrics, duration, meter: current, meterLabel: mark + partial, chords: measure.chords ?? [], lyrics: measure.lyrics ?? [], right: [], left: [] };
   });
   for (const hand of ['right', 'left']) {
     for (const [v, voice] of hands[hand].entries()) {
       for (const note of voice ?? []) {
-        const pitches = note.notes.map(({midi, spelling}) => ({
-          midi, ...pitchFor(midi, key, spelling), ...(note.tieFrom?.has(midi) && {tieIn:true}), ...(note.tieTo?.has(midi) && {tieOut:true})
+        const pitches = note.notes.map(({midi, spelling, sourceIndex}) => ({
+          source:note.bar + ":" + sourceIndex, midi, ...pitchFor(midi, key, spelling), ...(note.tieFrom?.has(midi) && {tieIn:true}), ...(note.tieTo?.has(midi) && {tieOut:true})
         }));
         for (let b = note.bar; b < bars.length && timing.starts[b] < note.end; b++) {
           const origin = timing.starts[b], barLength = timing.durations[b];
@@ -343,16 +353,20 @@ function symbols(events, topOnly) {
   return items;
 }
 
-function pitchGlyph({degree, alter, octave}) {
+function pitchGlyph({degree, alter, octave, source}, editable = false) {
   const dots = '<i></i>'.repeat(Math.abs(octave));
-  return '<span class="jp-pitch">' + (octave > 0 ? '<span class="jp-oct jp-up">' + dots + '</span>' : '') +
+  return '<span class="jp-pitch"' + (editable === true && source ? ' data-jp-source="'+source+'"' : '') + '>' + (octave > 0 ? '<span class="jp-oct jp-up">' + dots + '</span>' : '') +
     (alter ? '<sup>' + accidental(alter) + '</sup>' : '') + degree +
     (octave < 0 ? '<span class="jp-oct jp-down">' + dots + '</span>' : '') + '</span>';
 }
 
-function glyph(item) {
+function references(pitches, editable) {
+  return editable && pitches?.length ? ' data-jp-source="'+pitches.map(p=>p.source).join(' ')+'"' : '';
+}
+
+function glyph(item, editable) {
   const r = item.rhythm;
-  const body = item.dash ? '–' : item.pitches?.map(pitchGlyph).join('') ?? '0';
+  const body = item.dash ? (editable ? '<span'+references(item.pitches,true)+'>–</span>' : '–') : item.pitches?.map(p=>pitchGlyph(p,editable)).join('') ?? '0';
   const under = Array.from({length:r.lines}, (_,n) => '<i class="jp-beam" style="--drop:'+(1+n*3)+'px"></i>').join('');
   const mark = r.exact ? beatText(item.duration) : r.triplet ? '3' : '';
   return '<span class="jp-glyph" style="--beam-space:' + (r.lines * 3) + 'px" title="' + beatText(item.duration) + ' 拍">' +
@@ -546,7 +560,7 @@ function sourceLane(parts, key, columns, side, lanePositions) {
 }
 function octaveText(n) { return (Math.abs(n)===2?'15':'8')+(n>0?(Math.abs(n)===2?'ma':'va'):(Math.abs(n)===2?'mb':'vb')); }
 
-function renderLine(parts, both, interactive) {
+function renderLine(parts, both, interactive, editable) {
   const voiceKeys = [...new Set(parts.flatMap(p => [...p.voices.keys()]))].sort((a,b) =>
     Number(b.startsWith('right')) - Number(a.startsWith('right')) || parseInt(a.match(/\d+/)[0]) - parseInt(b.match(/\d+/)[0]));
   const verses = [...new Set(parts.flatMap(p => [...p.lyrics.keys()]))].sort((a,b) => a-b);
@@ -590,9 +604,11 @@ function renderLine(parts, both, interactive) {
       const byStart = new Map(notes.map(n => [n.start,n]));
       const noteRow = columns.map((c,i) => {
         const item = byStart.get(c.t);
-        if (item) return cell(i,glyph(item));
-        if (!i && from > 0 && notes.some(n => n.start < from && n.start+n.duration > from && n.pitches))
-          return cell(i,'<span class="jp-carry" aria-label="接續前行">⌒</span>');
+        if (item) return cell(i,glyph(item,editable));
+        if (!i && from > 0) {
+          const carry = notes.find(n => n.start < from && n.start+n.duration > from && n.pitches);
+          if (carry) return cell(i,'<span class="jp-carry"'+references(carry.pitches,editable)+' aria-label="接續前行">⌒</span>');
+        }
         return '';
       }).join('');
       const curves = [];
@@ -619,10 +635,15 @@ function renderLine(parts, both, interactive) {
       if (key === 'right0') for (const verse of verses) rows.push(textLane(p.lyrics.get(verse), 'jp-lyrics'));
     }
     const barTitle = '第 ' + number + ' 小節' + bar.meterLabel;
+    // A split measure owns just one start edge and one end edge, even across print pages.
+    const signs = bar.repeatSigns.filter(sign=>sign.edge==='start' ? from===0 : !p.openEnd);
+    const repeatBand = signs.length ? '<div class="jp-repeat-band">'+signs.map(sign=>
+      '<span data-repeat-edge="'+sign.edge+'" data-repeat-measure="'+number+'" translate="no" aria-label="第 '+number+' 小節'+
+      (sign.edge==='start'?'起':'末')+'：'+escape(sign.text)+'">'+escape(sign.text)+'</span>').join('')+'</div>' : '';
     const hits = interactive ? lane('jp-hits', columns.map((c,i) =>
       '<button type="button" style="grid-column:'+(i+1)+'" data-offset="'+c.t+'" aria-label="第 '+number+' 小節，拍位 '+beatText(c.t)+'"></button>').join('')) : '';
     return '<div class="jp-bar' + (from ? ' jp-continued' : '') + (p.openEnd ? ' jp-open' : '') + '" data-bar="'+number+'" data-from="'+from+'" role="group" aria-label="'+barTitle+'" style="--need:'+p.width+'px;--tracks:'+grid+'">' +
-      '<small class="jp-bar-number">'+(from ? '↳' : number + bar.meterLabel)+'</small>' + rows.join('') + hits + '</div>';
+      '<small class="jp-bar-number">'+(from ? '↳' : number + bar.meterLabel)+'</small>' + rows.join('') + repeatBand + hits + '</div>';
   });
   const first = parts[0];
   const section = first.columns[0].t === 0 && first.bar.sectionLyrics.length
@@ -631,21 +652,21 @@ function renderLine(parts, both, interactive) {
   return '<div class="jp-system">' + section + markup.join('') + '</div>';
 }
 
-/** @param {ReturnType<typeof buildNumberedScore>} model @param {{both?:boolean, interactive?:boolean, beats?:number[]}} options */
-export function renderNumberedSystems(model, {both = false, interactive = false, beats = []} = {}) {
+/** @param {ReturnType<typeof buildNumberedScore>} model @param {{both?:boolean, interactive?:boolean, editable?:boolean, beats?:number[]}} options */
+export function renderNumberedSystems(model, {both = false, interactive = false, editable = false, beats = []} = {}) {
   const systems = [];
   let line = [], need = 0;
   for (const part of segments(model, both, beats)) {
     const startsSection = part.columns[0].t === 0 && part.bar.sectionLyrics.length;
     if (line.length && (startsSection || line.length >= 4 || need + part.width > 660)) {
-      systems.push(renderLine(line, both, interactive));
+      systems.push(renderLine(line, both, interactive, interactive && editable));
       line = [];
       need = 0;
     }
     line.push(part);
     need += part.width;
   }
-  if (line.length) systems.push(renderLine(line, both, interactive));
+  if (line.length) systems.push(renderLine(line, both, interactive, interactive && editable));
   return '<div class="jp-systems' + (both ? ' jp-both' : '') + '">' + systems.join('') + '</div>';
 }
 
@@ -659,7 +680,8 @@ export function numberedHeader(model) {
     (model.composer ? '<p>' + escape(model.composer) + '</p>' : '') +
     '<div class="jp-meta"><span>1 = ' + escape(model.key.root) + '</span><span>' + model.key.name +
     (model.key.minor ? '（6 為主音）' : '') + '</span><span>' + model.meter.join('/') + '</span><span>♩ = ' +
-    model.bpm + '</span></div></header>';
+    model.bpm + '</span></div>' + (model.bars.some(bar=>bar.repeatSigns.length) ?
+      '<p class="jp-repeat-order">小節已按演奏順序展開，反覆記號照原譜標示。</p>' : '') + '</header>';
 }
 
 export const numberedCss = `
@@ -687,6 +709,11 @@ export const numberedCss = `
 .jp-dot{position:absolute;left:108%;top:50%;transform:translateY(-56%);font:700 22px/1 serif}
 .jp-arc,.jp-incoming{position:relative;grid-row:1;align-self:start;pointer-events:none;margin-top:3px;height:8px;border-top:1.5px solid currentColor;border-radius:50% 50% 0 0;margin-left:7px;margin-right:-7px}
 .jp-arc.jp-outgoing{border-top-left-radius:95%;border-top-right-radius:0;margin-right:-6px}.jp-incoming{justify-self:start;width:15px;margin-left:-8px;border-top-left-radius:0;border-top-right-radius:95%}
+.jp-repeat-band{display:flex;flex-direction:column;min-width:0;margin:3px 0 0}
+.jp-repeat-band [data-repeat-edge]{max-width:100%;overflow-wrap:anywhere;white-space:pre-wrap;font:600 14px/1.3 "DrMusic Navigation",Georgia,"Songti TC",serif}
+.jp-repeat-band [data-repeat-edge=start]{align-self:flex-start;border-left:1px solid;padding-left:.3em}
+.jp-repeat-band [data-repeat-edge=end]{align-self:flex-end;text-align:right;border-right:1px solid;padding-right:.3em}
+.jp-title .jp-repeat-order{font:13px/1.45 system-ui;text-align:left;color:#46534b}
 .jp-open .jp-notes::after{border-right-style:dashed;color:#777}
 .jp-subdivision{position:absolute;right:-3px;top:-11px;font:11px/1 serif}
 .jp-chords{min-height:20px;font:600 14px/1.2 system-ui}.jp-lyrics{min-height:22px;font:16px/1.4 "Songti TC","PMingLiU",serif}.jp-lyrics .jp-cell,.jp-chords .jp-cell{white-space:pre-wrap;overflow-wrap:anywhere}
@@ -705,11 +732,121 @@ export const numberedCss = `
 @media print{.jp-system{break-inside:avoid;margin-bottom:14px}.jp-bar{flex-basis:var(--need)}.jp-hits{display:none}.jp-title{break-after:avoid}.jp-title h2{font-size:25pt}.jp-oct i{print-color-adjust:exact;-webkit-print-color-adjust:exact}.jp-title,.jp-systems{color:black}.jp-bar-number,.jp-hand{color:#333}}
 `;
 
+// Keep single-file HTML usable offline. Same licensed subset as public/notation/navigation-signs.woff2.
+const offlineNavigationCss = `/*
+Copyright © 2019, Steinberg Media Technologies GmbH (http://www.steinberg.net/),
+with Reserved Font Name "Bravura".
+
+This Font Software is licensed under the SIL Open Font License, Version 1.1.
+This license is copied below, and is also available with a FAQ at:
+http://scripts.sil.org/OFL
+
+-----------------------------------------------------------
+SIL OPEN FONT LICENSE Version 1.1 - 26 February 2007
+-----------------------------------------------------------
+
+PREAMBLE
+The goals of the Open Font License (OFL) are to stimulate worldwide
+development of collaborative font projects, to support the font creation
+efforts of academic and linguistic communities, and to provide a free and
+open framework in which fonts may be shared and improved in partnership
+with others.
+
+The OFL allows the licensed fonts to be used, studied, modified and
+redistributed freely as long as they are not sold by themselves. The
+fonts, including any derivative works, can be bundled, embedded,
+redistributed and/or sold with any software provided that any reserved
+names are not used by derivative works. The fonts and derivatives,
+however, cannot be released under any other type of license. The
+requirement for fonts to remain under this license does not apply
+to any document created using the fonts or their derivatives.
+
+DEFINITIONS
+"Font Software" refers to the set of files released by the Copyright
+Holder(s) under this license and clearly marked as such. This may
+include source files, build scripts and documentation.
+
+"Reserved Font Name" refers to any names specified as such after the
+copyright statement(s).
+
+"Original Version" refers to the collection of Font Software components as
+distributed by the Copyright Holder(s).
+
+"Modified Version" refers to any derivative made by adding to, deleting,
+or substituting -- in part or in whole -- any of the components of the
+Original Version, by changing formats or by porting the Font Software to a
+new environment.
+
+"Author" refers to any designer, engineer, programmer, technical
+writer or other person who contributed to the Font Software.
+
+PERMISSION AND CONDITIONS
+Permission is hereby granted, free of charge, to any person obtaining
+a copy of the Font Software, to use, study, copy, merge, embed, modify,
+redistribute, and sell modified and unmodified copies of the Font
+Software, subject to the following conditions:
+
+1) Neither the Font Software nor any of its individual components,
+in Original or Modified Versions, may be sold by itself.
+
+2) Original or Modified Versions of the Font Software may be bundled,
+redistributed and/or sold with any software, provided that each copy
+contains the above copyright notice and this license. These can be
+included either as stand-alone text files, human-readable headers or
+in the appropriate machine-readable metadata fields within text or
+binary files as long as those fields can be easily viewed by the user.
+
+3) No Modified Version of the Font Software may use the Reserved Font
+Name(s) unless explicit written permission is granted by the corresponding
+Copyright Holder. This restriction only applies to the primary font name as
+presented to the users.
+
+4) The name(s) of the Copyright Holder(s) or the Author(s) of the Font
+Software shall not be used to promote, endorse or advertise any
+Modified Version, except to acknowledge the contribution(s) of the
+Copyright Holder(s) and the Author(s) or with their explicit written
+permission.
+
+5) The Font Software, modified or unmodified, in part or in whole,
+must be distributed entirely under this license, and must not be
+distributed under any other license. The requirement for fonts to
+remain under this license does not apply to any document created
+using the Font Software.
+
+TERMINATION
+This license becomes null and void if any of the above conditions are
+not met.
+
+DISCLAIMER
+THE FONT SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND,
+EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO ANY WARRANTIES OF
+MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT
+OF COPYRIGHT, PATENT, TRADEMARK, OR OTHER RIGHT. IN NO EVENT SHALL THE
+COPYRIGHT HOLDER BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY,
+INCLUDING ANY GENERAL, SPECIAL, INDIRECT, INCIDENTAL, OR CONSEQUENTIAL
+DAMAGES, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
+FROM, OUT OF THE USE OR INABILITY TO USE THE FONT SOFTWARE OR FROM
+OTHER DEALINGS IN THE FONT SOFTWARE.
+*/
+@font-face {
+  font-family: 'DrMusic Navigation';
+  src: url('data:font/woff2;base64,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') format('woff2');
+  font-style: normal;
+  font-weight: 400 700;
+  font-display: block;
+  ascent-override: 100%;
+  descent-override: 20%;
+  line-gap-override: 0%;
+  unicode-range: U+1D100-1D10F, U+1D13A;
+}
+`;
+
 export function renderNumberedHtml(score, options) {
   const model = buildNumberedScore(score, options);
   const name = numberedPartName(model);
+  const fontCss = model.bars.some(bar=>bar.repeatSigns.some(sign=>/[\u{1D100}-\u{1D10F}\u{1D13A}]/u.test(sign.text))) ? offlineNavigationCss : '';
   return '<!doctype html><html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>'+
-    escape(model.title)+'｜數字簡譜</title><style>'+numberedCss+`
+    escape(model.title)+'｜數字簡譜</title><style>'+fontCss+numberedCss+`
 *{box-sizing:border-box}body{margin:0;background:#edf0ee;color:#1b2622;font:15px system-ui}main{max-width:900px;margin:24px auto;background:white;padding:32px clamp(14px,4vw,52px)}
 .jp-views{min-width:0;border:0;margin:0;padding:0}.jp-views legend{position:absolute;clip-path:inset(50%)}.jp-views label{cursor:pointer;margin-right:15px}
 .jp-views input{accent-color:#325c49}.jp-views>section{margin-top:18px}.jp-views h3{display:none}
