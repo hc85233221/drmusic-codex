@@ -5,6 +5,8 @@ description: 將鼓譜照片或 PDF 轉成 DrMusic 爵士鼓譜，保留段落�
 
 # DrMusic 鼓譜
 
+安裝、更新與配對請從 [DrMusic 的 AI 連線頁](https://drmusic.app/ai-setup) 開始。
+
 先辨明使用者要看懂原稿、製作專用檔，還是匯入曲庫。只給參考範例時，說明能讀出的記譜方式及待確認處即可。製作資料時依[鼓譜格式與自編示例](references/drums.md)。
 
 ## 朋友分享的樂譜
