@@ -5,6 +5,8 @@ description: 把 DrMusic 雙手鋼琴譜轉成分行的傳統首調數字簡譜�
 
 # 鋼琴轉雙手簡譜
 
+安裝、更新與配對請從 [DrMusic 的 AI 連線頁](https://drmusic.app/ai-setup) 開始。
+
 使用指定的鋼琴譜。原曲連結的 `score` 參數是曲目 ID；只有曲名時以 `drm_list_scores` 找到來源鋼琴譜。同名且編曲不同時，先辨明版本。只有譜照或 PDF 時，先依 `drmusic-score` 轉錄雙手音符。
 
 ## 朋友分享的樂譜
