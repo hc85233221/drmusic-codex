@@ -5,6 +5,8 @@ description: 將吉他和弦歌詞譜照片或 PDF 轉錄為 DrMusic 吉他譜�
 
 # DrMusic 吉他和弦譜
 
+安裝、更新與配對請從 [DrMusic 的 AI 連線頁](https://drmusic.app/ai-setup) 開始。
+
 讀取使用者指定的譜頁。若同一頁兼有五線譜與和弦，依使用者指定的樂器選擇轉錄內容。有雙手大譜表、字幕及和弦名稱的鋼琴譜使用 drmusic-score。
 
 ## 朋友分享的樂譜
