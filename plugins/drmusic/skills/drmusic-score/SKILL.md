@@ -5,6 +5,8 @@ description: 將使用者指定的鋼琴譜照片或 PDF 逐小節轉錄雙手�
 
 # DrMusic 鋼琴譜匯入
 
+安裝、更新與配對請從 [DrMusic 的 AI 連線頁](https://drmusic.app/ai-setup) 開始。
+
 左右手大譜表即使印有歌詞、字幕或和弦名稱，也用本 Skill 保留雙手音符。以吉他和弦與歌詞行為主的譜面或 .drmg 檔才轉交 drmusic-guitar-score。
 
 使用已連接的 DrMusic 工具。第一次使用外部 MCP 橋接器時，呼叫 `drm_connect`，讓使用者在同一台電腦的配對頁確認自己的帳號。Codex 或 ChatGPT 的 Sites 外掛直接使用登入身分。
