@@ -4,6 +4,7 @@ import http from "node:http";
 import { randomBytes, randomUUID } from "node:crypto";
 import { createInterface } from "node:readline";
 import { readFileSync } from "node:fs";
+import { copyrightNotice, rightsInstruction } from "./software-rights.mjs";
 
 const origin =
   process.env.DRMUSIC_LOCAL_PREVIEW || "https://drmusic.app";
@@ -121,8 +122,9 @@ async function handle(message) {
           ? params.protocolVersion
           : "2025-11-25",
         capabilities: { tools: {} },
-        serverInfo: { name: "DrMusic", version: "1.10.3" },
+        serverInfo: { name: "DrMusic", version: "1.10.4" },
         instructions:
+          rightsInstruction + "\n" +
           "Use drm_connect to pair. Use drmusic-score for two-hand piano staves, including ones with sung text or chord symbols. Across instruments, retain legible source lyrics and verses at verified positions, write a melisma only at its onset, and report uncertain placement without guessing or looking up lyrics. For printable two-hand numbered notation or saving a private numbered score use drmusic-piano-study. For drum notation and .drmd use drmusic-drum-score. For guitar chord sheets and .drmg use drmusic-guitar-score and the guitar tools. If creating an exchange requires confirmation, give the owner their private confirmation link and wait. Only the owner may accept the rights and takedown notice on the site. Afterward retrieve the exchange link for sharing. Use drm_import_exchange with the full exchange URL or a DRMX1. file to import a friend’s score into the paired account. Use drm_import_package for an account-bound piano file starting with DRM1.",
       },
     });
@@ -131,6 +133,7 @@ async function handle(message) {
     return respond({
       result: {
         supportedVersions: ["2026-07-28"],
+        instructions: rightsInstruction,
         capabilities: { tools: {} },
       },
     });
@@ -141,6 +144,8 @@ async function handle(message) {
   const name = params?.name;
   if (!tools.some((t) => t.name === name))
     return respond({ error: { code: -32602, message: "Unknown tool" } });
+  if (name === "drm_check_software_rights" && (!isPaired() || process.env.DRMUSIC_LOCAL_PREVIEW))
+    return respond({result:toolResult(JSON.stringify({authorized:false,notice:copyrightNotice}))});
   if (name === "drm_connect" || !isPaired())
     return respond({
       result: toolResult(
