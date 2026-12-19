@@ -1,10 +1,16 @@
 # 鋼琴轉錄格式 v1
 
+## 雙手與拍長
+
 `score` 包含 title、bpm、timeSignature 與 measures。composer、key 可省略。bpm 為每分鐘四分音符數（30–240，可含小數，例如 77.5），timeSignature 是全曲預設拍號，如 [3,4] 或 [6,8]。若原譜另標局部拍號，以該小節的 timeSignature 記錄；下一小節省略時回到全曲預設。若同一局部拍號持續數節，每節都填寫。
 
 每個 measure 有 notes 陣列。每個音符包含 MIDI 音高 midi（整數 0–127，中央 C 是 60）、hand（left 或 right）、從本小節起算的 start，以及 duration。時間皆以四分音符為 1 拍，八分音符為 0.5。和弦用數個相同 start 的音符，休止以時間空隙表示。空小節保留空陣列。跨小節連結線合成起音所在小節的一個長音，後段不重複發音。正常小節長度為有效拍號的分子 × 4 ÷ 分母。弱起或不規則小節以 measure.duration 記錄實際四分音符拍數，例如半拍弱起填 0.5，第一音仍從該小節實際起點計算。把各小節實際長度相加即可得到後續小節的起點。反覆與一、二房依演奏次序展開。
 
 原件另有排版用音符時，可用每小節的 notationNotes 保存書寫譜，播放繼續使用 notes。書寫音同樣使用 midi、hand、start、duration，另可保留從 0 起算的整數 voice。書寫時值限定在小節內，跨小節按原譜分段。有書寫資料才填此欄；顯式空陣列表示此小節譜面全休止。
+
+每份譜使用一個基準速度。若原譜有多段變速，交代採用的練習速度，或依使用者選擇分段。最多 1,024 小節、16,000 個音符及 600 KiB 樂譜 JSON。requestId 可使用 UUID。drm_publish_score 與 drm_package_score 需要相同的使用者身分。照片、PDF 自身無法提供可播放的音符。
+
+## 書寫記號
 
 每小節可用 `notationMarks` 保存原稿記號。起點含從 0 起算的 `start`、`hand`，可附書寫層的 `voice` 或單音的 `midi`。重音、強重音、斷奏、保持音、延長記號的 type 依序為 accent、marcato、staccato、tenuto、fermata。休止也可標 fermata。上下位置可讀時才填 `placement: "above" | "below"`。
 
@@ -42,13 +48,44 @@
 - 只知道整句起拍時，將可辨原句作為一筆 `text` 放在該拍，交付時說明只定位到句首。只知道所屬樂段或譜行且能確認其第一小節時，將可辨原詞按行寫入該處第一小節的 `sectionLyrics: string[]`，保留原行順序、標點及原本重複的行；交付時說明僅能定位到段落。相同詞已逐拍寫入時不再重列。連所屬樂段或譜行都無法確認時，僅在核對結果中按原頁和行列出可辨原詞，不用第 0 拍佔位。
 - 模糊字另列頁、行與缺字位置，不從網路找替代歌詞，不依上下句補猜。原稿沒有詞的純器樂段可省略 `lyrics`。交付前對照第一句、跨行延音、第二段首字及可辨的最後一句。
 
+## 反覆與跳段
+
+小節可含 `repeatSigns: [{edge:"start"|"end",text:string}]`。先依[原稿反覆與兩房例](repeats.md)建立演奏順序，保留起訖標記；每個音符、跨節連線與歌詞都按展開後的落點定位。舊譜沒有此欄位時照原順序演奏。
+
+## 原曲補寫
+
+只處理曲主指定的現有鋼琴或獨立簡譜，不另發新曲。用該譜的 `drm_get_piano_score({id,startMeasure,measureCount})` 讀涉及範圍，單節填 1，跨節含端點。若 `next` 仍在範圍內，按[分頁讀譜](#分頁讀譜)補齊。核對原稿、手別、起拍、時值、聲部及 revision。
+
+呼叫 `drm_add_piano_notation({id,expectedRevision:revision,measures})`。只傳需要補入的項目，每項有從 1 起算的 `measure`。按內容選讀相應節。
+
+- `notationNotes` 僅補缺層小節，按原音序完整保留分段和聲部，全休止才填空陣列。保持演奏 `notes`、實音與再起音原樣。
+- `notationMarks` 依「書寫記號」核對兩端後放起點小節。補反覆記號用該演奏小節完整 `repeatSigns`，按[反覆核對](repeats.md#工具讀回)驗證。
+- `chords`、`lyrics`、`sectionLyrics` 依「原稿歌詞」補，同拍和弦、同拍同段歌詞各保留完整群組及原序。勿拆開同組或覆蓋衝突資料。
+
+核對原 ID、`addedMeasures`、`unchangedMeasures`。下一批用回傳 revision。中斷可原樣重送該批，已存在的內容不重加。衝突整批退回，重讀相關範圍再核。最後讀回指定小節，比對來源及補前後的演奏音。
+
+## 分頁讀譜
+
+- 用曲主連線 `drm_get_piano_score({id,startMeasure,measureCount})`，小節自 1 起，單次 1–32 節。首頁保留 revision、調拍速、總節數與目標資料。同版已讀頁直接沿用。完整轉檔或全譜驗收從曲首讀到 `next: null`，定位核對只讀目標區間和必要端點。
+- 每頁最多 256 個演奏音及 256 個書寫音。跨頁用同 ID、首個 revision，將完整 `next` 欄位展開為下一次參數；必要時限制剩餘 measureCount。若 next 仍指向目標末節，須接完該節。
+- 將頁內第 i 節（從 0 起）置於 `measures[startMeasure-1+i]`。首節跨頁時按 `noteOffset` 接 notes、`notationOffset` 接 notationNotes，偏移缺省 0，須吻合該層已收音數。保留原 start，區分缺層與空陣列。重現的歌詞、和弦和記號只取一份完整資料。版本衝突丟棄舊頁，按新版本重讀所需範圍。
+- 全譜合併後核對 `totalMeasures`，需本機製檔才把完整 score 存在私人工作目錄。核對結果只列差異、缺漏與必要定位。
+
+## 本機簡譜
+
+本機 score JSON 或由曲庫[分頁讀譜](#分頁讀譜)合併的完整資料，從 drmusic-piano-study 目錄執行。缺調性先確認，才加例如 `--key "G minor"`，交付註明來源。
+
+```sh
+node scripts/numbered.mjs "/path/to/score.json" -o "/path/to/numbered.html"
+```
+
+大調以 1、小調以 6 為主音。依書寫音排版，缺層才用演奏音。保留實際節長、局部拍號、歌詞和原稿記號。右手精簡視圖取第一聲部，同時發音取高音。伴奏與內聲部看完整雙手。
+
+開啟 HTML 核對調拍速、分行接續、首尾、八度點、臨時變音、休止和左右手時值。對照和弦轉換或延唱處，和弦對拍在上、歌詞對音在下。完整雙手與列印版都核對記號落點、跨節跨行兩端及反覆後落點。交付可列印檔案。
+
+## 雙手示例
+
 例如下列自創單小節用左右手同時起音，右手第二拍再彈 E。
 ```json
 {"title":"一小節試音","bpm":84,"timeSignature":[2,4],"measures":[{"notes":[{"midi":48,"start":0,"duration":2,"hand":"left"},{"midi":60,"start":0,"duration":1,"hand":"right"},{"midi":64,"start":1,"duration":1,"hand":"right"}]}]}
 ```
-
-每份譜使用一個基準速度。若原譜有多段變速，交代採用的練習速度，或依使用者選擇分段。最多 1,024 小節、16,000 個音符及 600 KiB 樂譜 JSON。requestId 可使用 UUID。drm_publish_score 與 drm_package_score 需要相同的使用者身分。照片、PDF 自身無法提供可播放的音符。
-
-## 反覆與跳段
-
-小節可含 `repeatSigns: [{edge:"start"|"end",text:string}]`。先依[原稿反覆與兩房例](repeats.md)建立演奏順序，保留起訖標記；每個音符、跨節連線與歌詞都按展開後的落點定位。舊譜沒有此欄位時照原順序演奏。

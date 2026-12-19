@@ -2,7 +2,15 @@
 
 [DrMusic 官網](https://drmusic.app) · [安裝與更新](https://drmusic.app/ai-setup)
 
-外掛 1.10.3 包含四個 Skill。鋼琴譜用 `drmusic-score` 轉錄雙手音符，使用 .drm 檔。吉他和弦歌詞譜用 `drmusic-guitar-score`，保留和弦與歌詞位置、調性及段落，使用 .drmg 檔。爵士鼓譜用 `drmusic-drum-score` 辨讀鼓件與節奏，使用 .drmd 檔。三種專用檔都由 DrMusic 簽發，匯入時須使用原帳號。執行本機橋接器需要 Node.js 20 以上。
+## 軟體與 Skill 版權聲明
+
+© 2026 DrMusic。保留所有權利。僅限 DrMusic 官方指定且經驗證的唯一站主帳號修改 DrMusic 軟體、外掛及所有官方 Skill。除依法得為的行為外，其他帳號及訪客禁止修改、逆向工程、反編譯、反組譯或移除本聲明。
+
+本聲明適用於 DrMusic 自有的程式碼、Skill 指令、腳本與配套文件。使用者可照常安裝及更新官方版本、使用軟體、編輯有權處理的樂譜及提出功能建議。樂譜、歌詞與原圖的權利歸各自權利人所有。第三方元件及字型依各自授權條款使用。
+
+## 外掛內容
+
+外掛 1.10.4 包含四個 Skill。鋼琴譜用 `drmusic-score` 轉錄雙手音符，使用 .drm 檔。吉他和弦歌詞譜用 `drmusic-guitar-score`，保留和弦與歌詞位置、調性及段落，使用 .drmg 檔。爵士鼓譜用 `drmusic-drum-score` 辨讀鼓件與節奏，使用 .drmd 檔。三種專用檔都由 DrMusic 簽發，匯入時須使用原帳號。執行本機橋接器需要 Node.js 20 以上。
 
 照片或 PDF 印有歌詞時，四個 Skill 都依原稿保留可辨字詞、分段及能確認的唱詞位置。一字跨多音只在起唱處記一次。帶詞的雙手五線譜使用鋼琴 Skill；鼓譜若印有進唱提示也會一併轉錄。
 
